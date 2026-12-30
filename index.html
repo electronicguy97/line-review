@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Line Review</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#182633;--muted:#536576;--line:#d5dee4;--accent:#135f63;--pale:#e6f7f3;font:16px/1.55 system-ui,"Malgun Gothic",sans-serif;color:var(--ink);background:#f4f6f8}
+body{margin:0}
+main{max-width:1100px;margin:auto;padding:28px clamp(12px,4vw,38px) 48px}
+.row,header,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:22px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(21px,4vw,29px);letter-spacing:-.04em;margin-right:auto}
+h2{font-size:18px}
+svg{width:38px;height:38px;background:var(--accent);color:white;border-radius:11px;padding:6px}
+p,small,footer{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+footer{margin-top:20px}
+label{font-size:14px;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit;max-width:100%;min-width:0}
+button,select,input{background:white;border:1px solid #acbbc7;border-radius:8px;min-height:40px;padding:7px 12px;font-size:14px}
+button{cursor:pointer;font-weight:600}
+button:hover:enabled{background:var(--pale);color:var(--accent);border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:white}
+:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+section{border:1px solid var(--line);border-radius:14px;background:white;padding:clamp(12px,2vw,22px);margin-top:16px}
+.tools{justify-content:space-between;margin:12px 0}
+textarea{display:block;resize:vertical;border:1px solid #a5b4c0;border-radius:8px;padding:12px;width:100%;margin-top:6px;line-height:1.55;background:white}
+#notice{color:var(--accent);font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:540px){main{padding-top:14px}header{gap:7px}button,select,input{padding-inline:9px}header button{font-size:13px}svg{width:32px;height:32px}}
+
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pair label{min-width:0}
+textarea{font:15px/1.6 Consolas,monospace}
+input[type=checkbox]{min-height:18px;width:18px;accent-color:var(--accent)}
+.row label{display:flex;align-items:center;gap:5px}
+#lines{border-block:1px solid var(--line);margin:14px 0}
+.line{display:grid;grid-template-columns:4em 4em 1.8em 1fr;gap:3px;padding:5px 7px;font:14px/1.65 Consolas,monospace;align-items:start}
+.line span{text-align:right;color:var(--muted)}
+.line b{text-align:center}
+.line div{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;unicode-bidi:plaintext}
+.minus{background:#fff0e8;color:#8a3118}
+.plus{background:#def6ef;color:#06493d}
+#summary{font-size:16px;font-weight:bold;color:var(--ink)}
+@media(max-width:640px){.pair{grid-template-columns:1fr}textarea{height:125px}.line{grid-template-columns:3em 3em 1.2em 1fr;font-size:13px;padding-inline:0}}
+
+</style>
+</head>
+<body>
+<main>
+<header><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16M4 12h7m5 0h4M4 19h6m5 0h6m-3-3v6"/></svg>
+<h1 data-ko="문장 비교">Line Review</h1><button id="lang" lang="ko">한국어</button></header>
+<div class="tools"><p data-ko="원문과 수정본을 붙여 넣으면 추가되거나 사라진 줄을 표시합니다.">Paste two versions to see which lines were added or removed.</p>
+<div class="row"><button id="sample" data-ko="예시 넣기">Try an example</button><button id="swap" data-ko="좌우 바꾸기">Swap sides</button><button id="clear"></button></div></div>
+<div class="pair">
+<label><span data-ko="원문">Original</span><textarea id="a" rows="8" autocomplete="off" spellcheck="false" translate="no"></textarea></label>
+<label><span data-ko="수정본">Revision</span><textarea id="b" rows="8" autocomplete="off" spellcheck="false" translate="no"></textarea></label>
+</div>
+<div class="tools">
+<div class="row"><label><input id="trim" type="checkbox"><span data-ko="앞뒤 공백 무시">Ignore outer spaces</span></label>
+<label><input id="blank" type="checkbox"><span data-ko="빈 줄 무시">Ignore blank lines</span></label></div>
+<label class="row"><input id="changes" type="checkbox" checked><span data-ko="달라진 줄만 보기">Changes only</span></label></div>
+<section>
+<div class="tools"><h2 id="summary" aria-live="polite"></h2><button class="primary" id="copy" data-ko="변경 내역 복사">Copy changes</button></div>
+<p data-ko="왼쪽 숫자는 원문, 오른쪽 숫자는 수정본의 줄 번호입니다. 수정은 삭제(−)와 추가(+)로 표시합니다.">Left numbers refer to the original, right numbers to the revision. An edit appears as a removal (−) and addition (+).</p>
+<div id="lines"></div>
+<div class="row" id="pages"><button id="prev" data-ko="이전">Previous</button><small id="page"></small><button id="next" data-ko="다음">Next</button></div>
+<p data-ko="마지막 줄 끝의 줄바꿈 하나는 제외합니다. 공백을 무시하면 같은 줄에는 원문을 표시합니다.">One final newline is ignored. When ignoring spaces, unchanged lines show the original text.</p>
+</section>
+<p id="notice" role="status"></p>
+<textarea hidden id="manual" readonly rows="4" aria-label="Manual copy / 직접 복사" spellcheck="false" autocomplete="off"></textarea>
+<footer data-ko="오프라인 사용 가능 · 입력은 이 페이지 안에서 처리하며 따로 저장하지 않습니다.">Works offline · Processed on this page without saving your input.</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const t = (en, kr) => ko ? kr : en;
+let ko = false, revision = 0;
+function resetNotice(){
+  revision++;
+  $("notice").textContent = $("manual").value = "";
+  $("manual").hidden = true;
+}
+async function copy(text){
+  resetNotice();
+  const current = revision;
+  try{
+    await navigator.clipboard.writeText(text);
+    if(current === revision) $("notice").textContent = t("Copied.", "복사했습니다.");
+  }catch{
+    if(current !== revision) return;
+    $("notice").textContent = t("Copy the selected text manually.", "선택한 글을 직접 복사하세요.");
+    $("manual").value = text;
+    $("manual").hidden = false;
+    $("manual").focus();
+    $("manual").select();
+  }
+}
+$("lang").onclick = () => {
+  ko = !ko;
+  document.documentElement.lang = t("en","ko");
+  $("lang").lang = t("ko","en");
+  $("lang").textContent = t("한국어","English");
+  for(const el of document.querySelectorAll("[data-ko]")){
+    el.dataset.en ??= el.textContent;
+    el.textContent = t(el.dataset.en,el.dataset.ko);
+  }
+  document.title = document.querySelector("h1").textContent;
+  translate();
+};
+let backup, page = 0, rows = [], changes = [], problem;
+const size = 80;
+function read(text){
+  if(!text) return [];
+  const parts = text.split("\n");
+  if(!parts.at(-1)) parts.pop();
+  const trim = $("trim").checked;
+  return parts.map((s,i)=>({s,n:i+1,key:trim?s.trim():s}))
+    .filter(r=>!$("blank").checked || r.s.trim());
+}
+// Trim common edges before computing a bounded longest common subsequence.
+function compare(){
+  page = 0;
+  rows = [];
+  changes = [];
+  const a = $("a").value, b = $("b").value;
+  problem = a.length+b.length > 1000000 || (a.match(/\n/g)||[]).length+(b.match(/\n/g)||[]).length > 40000;
+  if(problem) return render();
+  const x = read(a), y = read(b);
+  function emit(l,r){
+    const row = {left:l?.n,right:r?.n,sign:l?(r?" ":"-"):"+",s:(l||r).s};
+    rows.push(row);
+    if(!(l&&r)) changes.push(row);
+  }
+  let i = 0, n = x.length, m = y.length;
+  while(i<n && i<m && x[i].key===y[i].key){emit(x[i],y[i]); i++;}
+  let j=i;
+  while(n>i && m>j && x[n-1].key===y[m-1].key){n--;m--;}
+  const w=m-j+1, start=i;
+  if((n-i+1)*w>6000000){
+    problem=true;
+    rows=[];
+    return render();
+  }
+  const dp=new Uint32Array((n-i+1)*w);
+  for(let u=n-1;u>=i;u--){
+    for(let v=m-1;v>=j;v--){
+      const k=(u-start)*w+v-start;
+      dp[k]=x[u].key===y[v].key?dp[k+w+1]+1:Math.max(dp[k+w],dp[k+1]);
+    }
+  }
+  while(i<n || j<m){
+    const k=(i-start)*w+j-start;
+    if(i<n && j<m && x[i].key===y[j].key) emit(x[i++],y[j++]);
+    else if(j===m || (i<n && dp[k+w]>=dp[k+1])) emit(x[i++],null);
+    else emit(null,y[j++]);
+  }
+  while(n<x.length) emit(x[n++],y[m++]);
+  render();
+}
+function render(){
+  resetNotice();
+  const empty=!$("a").value && !$("b").value;
+  $("clear").textContent=backup?t("Undo clear","비우기 취소"):t("Clear","비우기");
+  $("clear").disabled=empty && !backup;
+  $("sample").disabled=!empty;
+  $("swap").disabled=empty;
+  const plus=changes.filter(r=>r.sign==="+").length, minus=changes.length-plus;
+  $("summary").textContent=problem?t("Too large. Compare shorter sections.","분량이 큽니다. 구간을 나눠 비교하세요."):
+    empty?t("Waiting for text","글을 입력하세요"):changes.length?t("− "+minus+" removed   ·   + "+plus+" added","− 삭제 "+minus+"줄   ·   + 추가 "+plus+"줄"):
+    t("No differences with these options","현재 조건에서 차이 없음");
+  $("copy").disabled=!changes.length;
+  const list=$("changes").checked?changes:rows;
+  $("lines").replaceChildren();
+  $("lines").hidden=!list.length;
+  for(const r of list.slice(page*size,(page+1)*size)){
+    const line=document.createElement("div");
+    line.className="line "+(r.sign==="+"?"plus":r.sign==="-"?"minus":"");
+    for(const [tag,text] of [["span",r.left],["span",r.right],["b",r.sign],["div",r.s]]){
+      const el=document.createElement(tag);
+      el.textContent=text??"";
+      line.append(el);
+    }
+    $("lines").append(line);
+  }
+  $("pages").hidden=list.length<=size;
+  $("prev").disabled=!page;
+  $("next").disabled=(page+1)*size>=list.length;
+  $("page").textContent=(page+1)+" / "+Math.ceil(list.length/size);
+}
+function translate(){render();}
+$("prev").onclick=()=>{page--;render();};
+$("next").onclick=()=>{page++;render();};
+$("changes").onchange=()=>{page=0;render();};
+$("blank").onchange=$("trim").onchange=compare;
+$("a").oninput=$("b").oninput=()=>{backup=null;compare();};
+$("swap").onclick=()=>{[$("a").value,$("b").value]=[$("b").value,$("a").value];compare();};
+$("sample").onclick=()=>{
+  backup=null;
+  $("a").value=t("Project meeting\nThursday 10:00\nRoom 4","기획 회의\n목요일 오전 10시\n회의실 4");
+  $("b").value=t("Project meeting\nFriday 10:00\nRoom 4\nBring drafts","기획 회의\n금요일 오전 10시\n회의실 4\n초안 지참");
+  compare();
+};
+$("clear").onclick=()=>{
+  if(backup){
+    [$("a").value,$("b").value]=backup;
+    backup=null;
+  }else{
+    backup=[$("a").value,$("b").value];
+    $("a").value=$("b").value="";
+  }
+  compare();
+};
+$("copy").onclick=()=>copy(changes.map(r=>r.sign+" "+(r.left??r.right)+" | "+r.s).join("\n"));
+compare();
+</script>
+</body>
+</html>
